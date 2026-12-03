@@ -46,7 +46,7 @@ def find_exe(name, extra=()):
 
 def claude_exe():
     """Claude Code CLI: on PATH, or the copy inside the Claude desktop app (Mac + Windows)."""
-    p = find_exe("claude", [HOME / ".local/bin/claude", HOME / ".claude/local/claude"])
+    p = find_exe("claude", [HOME / ".local/bin/claude", HOME / ".claude/local/claude", HOME / ".local/bin/claude.exe", HOME / ".claude/local/claude.exe"])
     if p: return p
     cands = sorted(HOME.glob("Library/Application Support/Claude/claude-code/*/claude.app/Contents/MacOS/claude"), reverse=True)
     for env in ("APPDATA", "LOCALAPPDATA"):
