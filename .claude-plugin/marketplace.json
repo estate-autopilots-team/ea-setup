@@ -1,0 +1,8 @@
+{
+  "name": "ea-setup",
+  "owner": { "name": "Estate Autopilots" },
+  "description": "Public bootstrap: one-step setup for Estate Autopilots team computers (installs the private EA tools after GitHub sign-in)",
+  "plugins": [
+    { "name": "ea-setup", "source": "./plugin", "description": "Say \"set me up\": GitHub sign-in, EA projects, the EA plugin, auto-sync, setup check" }
+  ]
+}

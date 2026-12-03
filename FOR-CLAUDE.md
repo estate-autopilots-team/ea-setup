@@ -1,0 +1,59 @@
+# EA computer setup: instructions for Claude
+
+The person asked to be set up for Estate Autopilots ("set me up", "EA setup", "मला सेट अप कर", "सेट अप कर दो").
+Set up this computer for EA work. The person is NOT technical: never ask them to type commands, never explain git.
+Talk in their language (English / हिंदी / मराठी), short and friendly. Target: about 2 minutes. Everything here is safe to repeat.
+
+## 0. Get the setup script (public, no login needed)
+- If this skill/plugin is installed, the script is next to this file: use that path.
+- Otherwise download it (Mac/Linux, and Windows in Git Bash, which Claude Code uses):
+  `mkdir -p ~/EA && curl -fsSL https://raw.githubusercontent.com/estate-autopilots-team/ea-setup/main/ea_setup.py -o ~/EA/ea_setup.py`
+  Windows PowerShell instead: `New-Item -ItemType Directory -Force $HOME\EA | Out-Null; Invoke-WebRequest https://raw.githubusercontent.com/estate-autopilots-team/ea-setup/main/ea_setup.py -OutFile $HOME\EA\ea_setup.py`
+- Then use `~/EA/ea_setup.py` as the script path below (it replaces "this folder").
+
+## 1. Make sure Git and Python exist (usually already there)
+- Check: `git --version` and `python3 --version` (Windows: `python --version`; if Windows opens the
+  Microsoft Store instead, treat Python as missing).
+- **Windows, Git missing:** `winget install --id Git.Git -e --accept-source-agreements --accept-package-agreements`
+- **Windows, Python missing:** `winget install --id Python.Python.3.12 -e --accept-source-agreements --accept-package-agreements`,
+  then use `%LOCALAPPDATA%\Programs\Python\Python312\python.exe` for this session.
+- **Mac, Git or Python missing:** run `xcode-select --install` and tell the person: "A box will pop up: click
+  **Install**, then **Agree**. It takes a few minutes." Wait until `git --version` works.
+- If Windows shows "Do you want to allow this app to make changes?", tell the person to click **Yes**.
+- The GitHub CLI is NOT needed up front: `ea_setup.py` downloads the official one into `~/EA/tools` by itself.
+
+## 2. Run the setup script IN THE BACKGROUND
+First ask their first name if you don't know it. Then run `python3 <script> --name <FirstName>` (Windows: `python <script> --name <FirstName>`),
+with the script path from step 0, as a background command (it can wait ~20 minutes for GitHub and for the EA team's OK). Read its output every ~10 seconds:
+
+- **`GITHUB CODE: XXXX-XXXX`** → tell the person exactly this (with their code):
+  > A GitHub page just opened. The code **XXXX-XXXX** is already copied: click in the box, press Ctrl+V (Mac: Cmd+V),
+  > click **Continue**, then **Authorize github**. Tell me when it says "Congratulations".
+  If no page opened, give them the link https://github.com/login/device. If they have no GitHub account yet:
+  they click **Create an account** on that page (their own email; you never type their password), then come back.
+  Then wait for the script to finish.
+- **`WAITING_FOR_APPROVAL`** → say: "Done on your side ✅. Ketan/the owner just got a message to let you in; it takes a minute.
+  When GitHub shows an invitation, click the green **Join** button." Keep waiting; the script continues by itself.
+- **`CLICK_JOIN`** → a GitHub page opened: tell them to click the green **Join Estate Autopilots Team** button (sign in first if asked).
+- **`NO_ACCESS`** → their GitHub username is printed. Tell them: "Send this username to Ketan: <login>. When the
+  invite email from GitHub comes, click **Join**, then tell me." (Invite link:
+  https://github.com/orgs/estate-autopilots-team/invitation .) After they say done, run the script again.
+- **`NEED_GIT` / `NEED_GH`** → go back to step 1, then run again.
+- **`SIGN_IN_FAILED`** → run again (new code).
+- **`PLUGIN_MISSING`** → the EA plugin is compulsory. Ask the person to type the two `/plugin …` lines the script printed, then run the script again.
+- **`YOU'RE READY`** → step 3. The output ends with a **Setup check** per project: tell them in plain words what was fixed and anything left (the EA team gets the rest automatically).
+
+## 3. Tell them they're ready
+Read the end of the output and say, in their language, in 3 to 6 short lines:
+- "You're ready ✅"
+- their client project(s) and, for each, the NEXT task line (what is due, when);
+- how every day works: "Open Claude → Code tab → choose the folder **EA/clients/<client>** → just talk.
+  Your work saves and updates by itself (no need to say sync). Say **I'm done with 00X** when finished."
+- If Claude Code asks "Do you trust this folder?" the first time: click **Yes**.
+
+## Rules
+- Only the GitHub org `estate-autopilots-team` is used. Never anything else.
+- Never type or ask for passwords, tokens or codes yourself; the person approves in the browser.
+- Never delete folders. The script renames an old folder to `<name>-old-<date>` if it is in the way.
+- Don't copy client files anywhere else; big videos stay where they are.
+- Problems: put the last 20 lines of `~/EA/setup-log.txt` in your answer so Ketan can see them.

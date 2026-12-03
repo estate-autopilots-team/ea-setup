@@ -1,0 +1,9 @@
+{
+  "name": "ea-setup",
+  "version": "1.0.0",
+  "description": "Estate Autopilots computer setup (runs ea_setup.py with the local Python)",
+  "bin": { "ea-setup": "bin/ea-setup.js" },
+  "files": ["bin/", "ea_setup.py", "FOR-CLAUDE.md"],
+  "license": "UNLICENSED",
+  "private": true
+}

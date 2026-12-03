@@ -1,0 +1,6 @@
+{
+  "name": "ea-setup",
+  "version": "1.0.0",
+  "description": "Say \"set me up\": sets up this computer for Estate Autopilots (GitHub sign-in, EA projects, the compulsory EA plugin, auto-sync, setup check)",
+  "author": { "name": "Estate Autopilots" }
+}
