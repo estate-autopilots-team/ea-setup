@@ -321,6 +321,14 @@ def main():
             if report_problem(gh, n, str(e)):
                 say(f"SETUP_PROBLEM_REPORTED: {n} could not download on this computer. The EA team has been told automatically "
                     "(with the exact file); nothing to do now. Claude: tell the person it gets fixed shortly and to say 'set me up' again when told.")
+    key = arg("--r2-key")                      # footage storage: ONLY with a key file the EA lead handed over (9 Dec)
+    if key and done:
+        k = pathlib.Path(key).expanduser()
+        if not k.exists():
+            say("R2_KEY_MISSING: the storage key file was not found; footage storage is skipped (everything else works).")
+        else:
+            r = run([PY, done[0] / ".ea" / "ea_media.py", "setup-remote", str(k)], cwd=done[0], timeout=600)
+            say((r.stdout or "").strip().splitlines()[-1] if (r.stdout or "").strip() else "R2_KEY_REJECTED: storage setup failed.")
     say(install_plugin(st["claude"]))
     pok = plugin_ok(st["claude"])
     if pok is False:

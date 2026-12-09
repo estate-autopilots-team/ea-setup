@@ -34,6 +34,9 @@ with the script path from step 0, as a background command (it can wait ~20 minut
   If no page opened, give them the link https://github.com/login/device. If they have no GitHub account yet:
   they click **Create an account** on that page (their own email; you never type their password), then come back.
   Then wait for the script to finish.
+- Footage storage (only for people the EA lead gave a storage key FILE): add `--r2-key <path to that file>`. Never ask for a key, never
+  type or show one. The script prints `R2_READY` (say: "footage storage is connected") or `R2_KEY_REJECTED` (say: ask the EA lead
+  for a fresh key file). Without a key, footage simply stays on the computer; nothing else changes.
 - **`WRONG_ACCOUNT`** → the computer or browser was signed in to another GitHub account (or the shared EA one). Tell them
   exactly what the script printed: on github.com click the picture at the top right → **Sign out**, sign in with THEIR account
   (the username from their message), then run the script again. Never continue as another account.
