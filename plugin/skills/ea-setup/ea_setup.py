@@ -13,6 +13,19 @@ Only touches the GitHub org estate-autopilots-team.
 import datetime as dt, io, json, os, pathlib, platform, re, shutil, subprocess, sys, time, urllib.request, webbrowser, zipfile
 
 ORG = "estate-autopilots-team"
+SHARED_LOGINS = {"estateautopilots"}   # the company's shared account: never a person's setup (9 Dec)
+
+def arg(flag):
+    return next((sys.argv[i + 1] for i, a in enumerate(sys.argv) if a == flag and i + 1 < len(sys.argv)), "")
+
+def wrong_login(login):
+    """None if this GitHub login is the right one for this person, else why not."""
+    want = arg("--github").strip().lstrip("@").lower()
+    if login.lower() in SHARED_LOGINS:
+        return f"{login} is the shared EA account; everyone signs in with their OWN GitHub" + (f" ({want})" if want else "")
+    if want and login.lower() != want:
+        return f"this computer is signed in to GitHub as {login}, but your account is {want}"
+    return None
 HOME = pathlib.Path.home()
 EA = HOME / "EA"
 TOOLS = EA / "tools"
@@ -142,10 +155,10 @@ def report_problem(gh, repo, err):
 
 def wait_for_access(gh, login, minutes=20):
     """Not in the EA org yet: ask the team, wait for the invite, open the Join page, continue by itself."""
-    name = next((sys.argv[i + 1] for i, a in enumerate(sys.argv) if a == "--name" and i + 1 < len(sys.argv)), "")
+    name = arg("--name")
     st = ask_access(gh, name)
     say("=" * 60)
-    say(f"WAITING_FOR_APPROVAL: GitHub name {login}. The EA team has been asked to let you in (" + (st or "message not sent; tell Ketan") + ").")
+    say(f"WAITING_FOR_APPROVAL: GitHub name {login}. The EA team has been asked to let you in (" + (st or "message not sent; send your GitHub name in your team group") + ").")
     say("Tell the person: 'Ketan/the owner approves you in a minute. When GitHub shows an invitation, click the green Join button.'")
     say("Keep this running; setup continues by itself.")
     say("=" * 60)
@@ -265,11 +278,21 @@ def main():
     if not gh:
         say("NEED_GH: could not get the GitHub CLI. Claude: see SETUP.md step 1."); return 2
     login = st["login"]
+    want = arg("--github").strip().lstrip("@")
+    if login and wrong_login(login):
+        say(f"WRONG_ACCOUNT: {wrong_login(login)}. Signing in again with the right account.")
+        say(f"Claude: tell the person: on the GitHub page, if the picture at the top right is not you, click it, Sign out, then sign in as {want or 'yourself'}; then paste the code.")
+        login = None
     if not login:
         say("Signing in to GitHub (browser)...")
         if not login_browser(gh):
             say("SIGN_IN_FAILED: GitHub sign-in did not finish. Run this again to get a new code."); return 3
         login = run([gh, "api", "user", "-q", ".login"], check=True).stdout.strip()
+        if wrong_login(login):
+            say(f"WRONG_ACCOUNT: {wrong_login(login)}. Claude: tell the person: open github.com, click the picture at the top right → Sign out, "
+                f"sign in as {want or 'their own account'}, then say 'set me up' again. Nothing else changed on this computer.")
+            run([gh, "auth", "logout", "--hostname", "github.com", "--user", login], timeout=60)
+            return 6
     say(f"Signed in to GitHub as {login}.")
     git_identity(git, gh, login)
 
@@ -278,7 +301,7 @@ def main():
     if "ea-os" not in names or not any(n.startswith("ea-client-") and n != "ea-client-template" for n in names):
         names = wait_for_access(gh, login)
         if "ea-os" not in names:
-            say(f"NO_ACCESS: still waiting for the EA team to let '{login}' in. Tell Ketan your GitHub name is {login}; run this again after you click Join.")
+            say(f"NO_ACCESS: still waiting for the EA team to let '{login}' in. Send your GitHub name {login} in your team's WhatsApp group (or reply to the EA bot); run this again after you click Join.")
             return 4
     os_path = EA / "ea-os"
     if os_path.exists() and not origin_ok(git, os_path, "ea-os"): move_aside(os_path)

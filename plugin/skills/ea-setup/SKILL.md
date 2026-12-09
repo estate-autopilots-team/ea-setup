@@ -28,7 +28,9 @@ Talk in their language (English / हिंदी / मराठी), short and 
 - The GitHub CLI is NOT needed up front: `ea_setup.py` downloads the official one into `~/EA/tools` by itself.
 
 ## 2. Run the setup script IN THE BACKGROUND
-First ask their first name if you don't know it. Then run `python3 <script> --name <FirstName>` (Windows: `python <script> --name <FirstName>`),
+Their message usually says it, e.g. "Set me up for Estate Autopilots as Osheen, GitHub osheen-ranaea: …". Take the first name
+and the GitHub username from it (ask for the first name only if missing). Then run
+`python3 <script> --name <FirstName> --github <username>` (Windows: `python …`; leave out `--github` if they gave none),
 with the script path from step 0, as a background command (it can wait ~20 minutes for GitHub and for the EA team's OK). Read its output every ~10 seconds:
 
 - **`GITHUB CODE: XXXX-XXXX`** → tell the person exactly this (with their code):
@@ -37,10 +39,13 @@ with the script path from step 0, as a background command (it can wait ~20 minut
   If no page opened, give them the link https://github.com/login/device. If they have no GitHub account yet:
   they click **Create an account** on that page (their own email; you never type their password), then come back.
   Then wait for the script to finish.
-- **`WAITING_FOR_APPROVAL`** → say: "Done on your side ✅. Ketan/the owner just got a message to let you in; it takes a minute.
+- **`WRONG_ACCOUNT`** → the computer or browser was signed in to another GitHub account (or the shared EA one). Tell them
+  exactly what the script printed: on github.com click the picture at the top right → **Sign out**, sign in with THEIR account
+  (the username from their message), then run the script again. Never continue as another account.
+- **`WAITING_FOR_APPROVAL`** → say: "Done on your side ✅. The EA team just got a message to let you in; it takes a minute.
   When GitHub shows an invitation, click the green **Join** button." Keep waiting; the script continues by itself.
 - **`CLICK_JOIN`** → a GitHub page opened: tell them to click the green **Join Estate Autopilots Team** button (sign in first if asked).
-- **`NO_ACCESS`** → their GitHub username is printed. Tell them: "Send this username to Ketan: <login>. When the
+- **`NO_ACCESS`** → their GitHub username is printed. Tell them: "Send this username in your team's WhatsApp group (or reply to the EA bot): <login>. When the
   invite email from GitHub comes, click **Join**, then tell me." (Invite link:
   https://github.com/orgs/estate-autopilots-team/invitation .) After they say done, run the script again.
 - **`NEED_GIT` / `NEED_GH`** → go back to step 1, then run again.

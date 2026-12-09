@@ -6,6 +6,10 @@
 Set me up for Estate Autopilots: follow https://github.com/estate-autopilots-team/ea-setup
 ```
 
+The EA bot sends you your own exact line, with your name and GitHub username in it, e.g.
+`Set me up for Estate Autopilots as Osheen, GitHub osheen-ranaea: follow https://github.com/estate-autopilots-team/ea-setup`.
+Setup then checks it is really your GitHub account (never the shared one).
+
 Claude does the rest. You only:
 - paste a code on a GitHub page and click **Authorize**;
 - click the green **Join** button when the EA invitation shows up.
