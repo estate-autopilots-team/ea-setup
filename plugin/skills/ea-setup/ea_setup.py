@@ -264,6 +264,29 @@ def install_plugin(claude):
     sp.write_text(json.dumps(s, indent=2) + "\n", encoding="utf-8")
     return "ea plugin switched on (settings). It loads the next time Claude starts."
 
+VITALS_MCP = "https://app.vitalsos.ai/mcp"
+VITALS_CLI = "https://app.vitalsos.ai/downloads/pulse-cli.tgz"
+
+def install_vitals(claude):
+    """Vitals OS on this PC (Team OS M4): the Vitals MCP at user scope (every Claude chat knows the person's tasks) and,
+    if Node is here, the pulse CLI. Never blocks setup. Sign-in is the person's own (browser approval, own low-scope token)."""
+    notes = []
+    if claude:
+        have = run([claude, "mcp", "get", "vitals"], timeout=60)
+        if have.returncode == 0 and "vitalsos" in (have.stdout + have.stderr):
+            notes.append("Vitals is already connected to Claude.")
+        else:
+            r = run([claude, "mcp", "add", "--scope", "user", "--transport", "http", "vitals", VITALS_MCP], timeout=120)
+            notes.append("Vitals connected to Claude." if r.returncode == 0 else "VITALS_MCP_SKIPPED: could not add Vitals to Claude (setup continues).")
+    npm = find_exe("npm")
+    if npm and not find_exe("pulse", [HOME / ".local/bin/pulse"]):
+        cmd = [npm, "install", "-g", VITALS_CLI] if WIN else [npm, "install", "-g", "--prefix", str(HOME / ".local"), VITALS_CLI]
+        r = run(cmd, timeout=600)
+        notes.append("Vitals command line (pulse) installed." if r.returncode == 0 else "Vitals command line skipped (setup continues).")
+    notes.append("VITALS_SIGN_IN: Claude: when the person's Vitals account is ready, they type  /mcp  → vitals → Authenticate"
+                 " once and approve in the browser (their own login; nothing to share).")
+    return "\n".join(notes)
+
 def main():
     try: sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception: pass
@@ -337,6 +360,7 @@ def main():
         return 5
     if pok is None:
         say("EA plugin switched on in settings; the setup check confirms it at the next Claude start.")
+    say(install_vitals(st["claude"]))
     for p in done:   # setup doctor: fixes what it can, tells the team the rest
         d = run([PY, p / ".ea" / "ea_sync.py", "doctor", "--fix"], cwd=p, timeout=300).stdout.strip()
         if d: say(f"\n{p.name}: {d}")
