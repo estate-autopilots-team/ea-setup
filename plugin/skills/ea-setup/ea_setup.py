@@ -162,7 +162,7 @@ def wait_for_access(gh, login, minutes=20):
     say("Tell the person: 'Ketan/the owner approves you in a minute. When GitHub shows an invitation, click the green Join button.'")
     say("Keep this running; setup continues by itself.")
     say("=" * 60)
-    opened = False; end = time.time() + minutes * 60; last_ask = time.time()
+    opened = False; end = time.time() + minutes * 60; last_ask = time.time(); active_since = None
     while time.time() < end:
         r = run([gh, "api", f"user/memberships/orgs/{ORG}"], timeout=60)
         state = (json.loads(r.stdout or "{}") or {}).get("state") if r.returncode == 0 else None
@@ -180,7 +180,11 @@ def wait_for_access(gh, login, minutes=20):
             names = sorted(x["name"] for x in json.loads(r2.stdout or "[]")) if r2.returncode == 0 else []
             if "ea-os" in names and any(n.startswith("ea-client-") and n != "ea-client-template" for n in names):
                 say("You're in the EA team on GitHub. Continuing setup…"); return names
-            if state == "active": say("Joined. Waiting for your project access (a few seconds)…")
+            if state == "active":
+                active_since = active_since or time.time()
+                if "ea-os" in names and time.time() - active_since > 360:   # project access comes within 5 min; some roles have none
+                    say("You're in the EA team on GitHub. No client project is shared with you yet; continuing setup…"); return names
+                say("Joined. Waiting for your project access (a few seconds)…")
         time.sleep(15)
     r2 = run([gh, "repo", "list", ORG, "--limit", "200", "--json", "name"], timeout=120)
     return sorted(x["name"] for x in json.loads(r2.stdout or "[]")) if r2.returncode == 0 else []
@@ -331,6 +335,12 @@ def main():
     if os_path.exists(): run([git, "-C", os_path, "pull", "-q", "--ff-only"])
     else: run([git, "clone", "-q", f"https://github.com/{ORG}/ea-os.git", os_path], check=True)
     say("EA tools ready (~/EA/ea-os).")
+    hq_path = EA / "ea-hq"                     # team board: every client's open work, decisions, team (read-only)
+    if "ea-hq" in names:
+        if hq_path.exists() and not origin_ok(git, hq_path, "ea-hq"): move_aside(hq_path)
+        if hq_path.exists(): run([git, "-C", hq_path, "pull", "-q", "--ff-only"])
+        else: run([git, "clone", "-q", f"https://github.com/{ORG}/ea-hq.git", hq_path])
+        if (hq_path / "STATE.md").exists(): say("Team board ready (~/EA/ea-hq): ask Claude \"what's pending?\" any time.")
     say(enroll_live(gh))
 
     clients = [n for n in names if n.startswith("ea-client-") and n != "ea-client-template"]
@@ -366,7 +376,7 @@ def main():
         if d: say(f"\n{p.name}: {d}")
 
     say("")
-    say("YOU'RE READY ✅" if done else "Set up, but no client project is shared with you yet (ask Ketan).")
+    say("YOU'RE READY ✅" if done else "Set up ✅. No client project is shared with you yet (ask Ketan); the team board works already.")
     for p in done:
         out = ea_sync(git, p, "sync").stdout.strip()   # first sync: latest + "Your tasks" + NEXT
         say(f"\n— {p.name.replace('ea-client-', '').replace('-', ' ').title()}  ({p})")
