@@ -51,6 +51,7 @@ def find_exe(name, extra=()):
         pf = [os.environ.get(k) for k in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA")]
         cands += [pathlib.Path(b) / s for b in pf if b for s in
                   (f"Git/cmd/{name}.exe", f"GitHub CLI/{name}.exe", f"Programs/Git/cmd/{name}.exe", f"Programs/GitHub CLI/{name}.exe")]
+        cands += [TOOLS / "mingit" / "cmd" / f"{name}.exe"]   # our portable Git (no admin)
     else:
         cands += [pathlib.Path(p) / name for p in ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin")]
     for c in cands:
@@ -96,6 +97,71 @@ def get_gh():
     if exe and not WIN: os.chmod(exe, 0o755)
     if not WIN: run(["xattr", "-dr", "com.apple.quarantine", str(dest)])
     return exe
+
+def get_git():
+    """Git, installed for the person with no questions: Windows winget, else the official portable MinGit zip into
+    ~/EA/tools (no admin); Mac Homebrew if present, else Apple's one-click Command Line Tools box."""
+    if WIN:
+        wg = shutil.which("winget")
+        if wg:
+            say("Installing Git (Windows package manager)...")
+            run([wg, "install", "--id", "Git.Git", "-e", "--silent", "--accept-source-agreements", "--accept-package-agreements"], timeout=900)
+            g = find_exe("git")
+            if g: return g
+        try:
+            rel = json.load(urllib.request.urlopen("https://api.github.com/repos/git-for-windows/git/releases/latest", timeout=60))
+            want = "arm64.zip" if "arm" in platform.machine().lower() else "64-bit.zip"
+            asset = next(a for a in rel["assets"] if a["name"].startswith("MinGit-") and a["name"].endswith(want) and "busybox" not in a["name"])
+            say(f"Downloading Git {rel['tag_name']} (official portable, {asset['size'] // 1_000_000} MB)...")
+            data = urllib.request.urlopen(asset["browser_download_url"], timeout=600).read()
+            with zipfile.ZipFile(io.BytesIO(data)) as z: z.extractall(TOOLS / "mingit")
+        except Exception as e:
+            say(f"Portable Git download failed ({str(e)[:80]}).")
+        return find_exe("git")
+    brew = find_exe("brew")
+    if brew:
+        say("Installing Git (Homebrew)...")
+        run([brew, "install", "git"], timeout=1200)
+        g = find_exe("git")
+        if g: return g
+    run(["xcode-select", "--install"], timeout=60)
+    return None
+
+def install_autosync():
+    """The computer's own scheduler runs ~/EA/ea-os/bin/ea_autosync.py every 10 minutes (no admin): work is saved into
+    the shared project and the latest comes in even when Claude's own steps never run. Safe to repeat."""
+    script = EA / "ea-os" / "bin" / "ea_autosync.py"
+    if not script.exists():
+        return "Background save: waiting for the EA tools (next run)."
+    git, gh = find_exe("git"), find_exe("gh") or our_gh()
+    path = os.pathsep.join(dict.fromkeys([str(pathlib.Path(x).parent) for x in (git, gh) if x] +
+                                          ([] if WIN else ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"])))
+    if WIN:
+        pyw = pathlib.Path(PY).with_name("pythonw.exe")
+        exe = str(pyw if pyw.exists() else PY)
+        r = run(["schtasks", "/Create", "/TN", "EA Autosync", "/SC", "MINUTE", "/MO", "10", "/F",
+                 "/TR", f'"{exe}" "{script}"'], timeout=60)
+        ok = r.returncode == 0
+    else:
+        agents = HOME / "Library" / "LaunchAgents"; agents.mkdir(parents=True, exist_ok=True)
+        plist = agents / "com.estateautopilots.autosync.plist"
+        plist.write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+ <key>Label</key><string>com.estateautopilots.autosync</string>
+ <key>ProgramArguments</key><array><string>{PY}</string><string>{script}</string></array>
+ <key>StartInterval</key><integer>600</integer>
+ <key>RunAtLoad</key><true/>
+ <key>LowPriorityIO</key><true/><key>Nice</key><integer>10</integer>
+ <key>EnvironmentVariables</key><dict><key>PATH</key><string>{path}</string></dict>
+ <key>StandardOutPath</key><string>{EA / '.autosync.out'}</string><key>StandardErrorPath</key><string>{EA / '.autosync.out'}</string>
+</dict></plist>
+""", encoding="utf-8")
+        uid = str(os.getuid())
+        run(["launchctl", "bootout", f"gui/{uid}", str(plist)], timeout=60)
+        ok = run(["launchctl", "bootstrap", f"gui/{uid}", str(plist)], timeout=60).returncode == 0
+    return ("Background save is on: your work goes to the team every 10 minutes, even when Claude is closed." if ok
+            else "BACKGROUND_SAVE_OFF: could not start the background save; saving still works whenever Claude is open.")
 
 def status():
     git = find_exe("git"); gh = find_exe("gh") or our_gh(); claude = claude_exe()
@@ -299,7 +365,10 @@ def main():
     if sys.argv[1:2] == ["check"]:
         print(json.dumps(st, indent=2)); return 0
     if not st["git"]:
-        say("NEED_GIT: Git is not installed. Claude: install it (see SETUP.md step 1), then run this again."); return 2
+        st["git"] = get_git()
+    if not st["git"]:
+        say("NEED_GIT_CLICK: Git needs one click. Claude: tell the person \"A box will pop up: click Install, then Agree; "
+            "it takes a few minutes\", wait until it finishes, then run this again."); return 2
     git = st["git"]
     gh = st["gh"] or get_gh()
     if not gh:
@@ -371,6 +440,7 @@ def main():
     if pok is None:
         say("EA plugin switched on in settings; the setup check confirms it at the next Claude start.")
     say(install_vitals(st["claude"]))
+    if done: say(install_autosync())
     for p in done:   # setup doctor: fixes what it can, tells the team the rest
         d = run([PY, p / ".ea" / "ea_sync.py", "doctor", "--fix"], cwd=p, timeout=300).stdout.strip()
         if d: say(f"\n{p.name}: {d}")
