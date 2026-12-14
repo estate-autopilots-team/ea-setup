@@ -34,7 +34,7 @@ folders, and a 10-minute background save (Mac LaunchAgent / Windows scheduled ta
 ## 2. Run the setup script IN THE BACKGROUND
 Their message usually says it, e.g. "Set me up for Estate Autopilots as Osheen, GitHub osheen-ranaea: …". Take the first name
 and the GitHub username from it (ask for the first name only if missing). Then run
-`python3 <script> --name <FirstName> --github <username>` (Windows: `python …`; leave out `--github` if they gave none),
+`python3 <script> --name <FirstName> --github <username>` (add `--code <XXX-XXX>` when their line has a code; a line with a code and no GitHub name needs no GitHub login at all) (Windows: `python …`; leave out `--github` if they gave none),
 with the script path from step 0, as a background command (it can wait ~20 minutes for GitHub and for the EA team's OK). Read its output every ~10 seconds:
 
 - **`GITHUB CODE: XXXX-XXXX`** → tell the person exactly this (with their code):

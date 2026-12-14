@@ -10,7 +10,7 @@ first sync -> "You're ready" + their tasks.
 Stdlib only. Never deletes anything: an old folder in the way is renamed to <name>-old-<date>.
 Only touches the GitHub org estate-autopilots-team.
 """
-import datetime as dt, io, json, os, pathlib, platform, re, shutil, subprocess, sys, time, urllib.request, webbrowser, zipfile
+import datetime as dt, io, json, os, pathlib, platform, re, shutil, subprocess, sys, time, urllib.error, urllib.request, webbrowser, zipfile
 
 ORG = "estate-autopilots-team"
 SHARED_LOGINS = {"estateautopilots"}   # the company's shared account: never a person's setup (9 Dec)
@@ -270,7 +270,7 @@ def git_identity(git, gh, login):
 def origin_ok(git, path, repo):
     if not (path / ".git").exists(): return False
     url = run([git, "-C", path, "remote", "get-url", "origin"]).stdout.strip().lower()
-    return f"{ORG}/{repo}".lower() in url
+    return f"{ORG}/{repo}".lower() in url or url.endswith(f"/ea-bus/git/{repo}.git".lower())   # via the EA server (no GitHub login)
 
 def move_aside(path):
     new = path.with_name(f"{path.name}-old-{dt.date.today():%Y%m%d}")
@@ -298,6 +298,57 @@ def setup_client(git, name, login):
         r = ea_sync(git, path, "setup", "--user", login, "--sparse")
         if r.returncode != 0: say(f"{name}: setup problem: {(r.stderr or r.stdout).strip()[-300:]}")
     return path
+
+BUS = "https://infra.estateautopilots.com/ea-bus"
+
+def redeem_code(code):
+    """One-time code from the EA bot (single use, 24 h): this PC gets its own EA key + its client list. Never printed."""
+    import socket
+    req = urllib.request.Request(BUS + "/redeem", data=json.dumps({"code": code, "host": socket.gethostname()[:40]}).encode(),
+                                 method="POST", headers={"Content-Type": "application/json", "User-Agent": "ea-setup"})
+    try:
+        c = json.loads(urllib.request.urlopen(req, timeout=30).read())
+    except urllib.error.HTTPError as e:
+        try: why = json.loads(e.read()).get("error", "")
+        except Exception: why = ""
+        say(f"CODE_REFUSED: {why or 'the code was not accepted'}. Claude: tell the person to ask the EA bot for a fresh setup line."); return None
+    except Exception:
+        say("CODE_OFFLINE: could not reach the EA team server; check the internet and run this again."); return None
+    cfg = EA / ".ea-bus.json"
+    cfg.write_text(json.dumps({"user": c["user"], "key": c["key"], "url": c.get("url", BUS)}), encoding="utf-8")
+    if not WIN: os.chmod(cfg, 0o600)
+    say(f"EA code accepted for {c.get('name') or c['user']}.")
+    return c
+
+def setup_without_github(git, c, claude):
+    """No GitHub login at all: the EA server carries this person's saves for exactly their clients."""
+    host = "infra.estateautopilots.com"
+    cred = EA / ".git-credentials"
+    cred.write_text(f"https://{c['user']}:{c['key']}@{host}\n", encoding="utf-8")
+    if not WIN: os.chmod(cred, 0o600)
+    run([git, "config", "--global", f"credential.https://{host}.helper", f"store --file={cred.as_posix()}"])
+    run([git, "config", "--global", "user.name", c.get("name") or c["user"]])
+    run([git, "config", "--global", "user.email", f"{c['user']}@team.estateautopilots.com"])
+    base = c["git"]
+    os_path = EA / "ea-os"
+    if os_path.exists() and not origin_ok(git, os_path, "ea-os"): move_aside(os_path)
+    if os_path.exists(): run([git, "-C", os_path, "pull", "-q", "--ff-only"])
+    else: run([git, "clone", "-q", f"{base}/ea-os.git", os_path], check=True)
+    say("EA tools ready (~/EA/ea-os).")
+    done = []
+    for n in c.get("repos") or []:
+        path = EA / "clients" / n; path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            if path.exists() and not origin_ok(git, path, n): move_aside(path)
+            if not path.exists():
+                run([git, "clone", "-q", "--filter=blob:none", "--sparse", f"{base}/{n}.git", path], check=True)
+                run([git, "-C", path, "sparse-checkout", "set", ".ea", ".claude", ".githooks"], check=True)
+            r = ea_sync(git, path, "setup", "--user", c["user"], "--sparse")
+            if r.returncode != 0: say(f"{n}: setup problem: {(r.stderr or r.stdout).strip()[-200:]}")
+            done.append(path)
+        except Exception as e:
+            say(f"{n}: {str(e)[:160]}")
+    return done
 
 def enroll_live(gh):
     """Per-person key for live updates (the bus asks GitHub who this is; the GitHub token is used once, never stored)."""
@@ -366,10 +417,24 @@ def main():
         print(json.dumps(st, indent=2)); return 0
     if not st["git"]:
         st["git"] = get_git()
+    code = arg("--code").strip().upper()
+    c = redeem_code(code) if code else None
+    if code and not c: return 7
     if not st["git"]:
         say("NEED_GIT_CLICK: Git needs one click. Claude: tell the person \"A box will pop up: click Install, then Agree; "
             "it takes a few minutes\", wait until it finishes, then run this again."); return 2
     git = st["git"]
+    if c and c.get("git"):   # no GitHub login: everything through the EA server
+        done = setup_without_github(git, c, st["claude"])
+        say(install_plugin(st["claude"]))
+        for p in done:
+            d = run([PY, p / ".ea" / "ea_sync.py", "doctor", "--fix"], cwd=p, timeout=300).stdout.strip()
+            if d: say(f"\n{p.name}: {d}")
+        if done: say(install_autosync())
+        say("")
+        say("YOU'RE READY ✅" if done else "Set up ✅. No client project is shared with you yet (ask Ketan).")
+        for p in done: say(f"  {p.name}: open Claude in this folder and say \"aaj kya kaam hai?\"")
+        return 0
     gh = st["gh"] or get_gh()
     if not gh:
         say("NEED_GH: could not get the GitHub CLI. Claude: see SETUP.md step 1."); return 2
