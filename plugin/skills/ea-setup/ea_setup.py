@@ -350,6 +350,27 @@ def setup_without_github(git, c, claude):
             say(f"{n}: {str(e)[:160]}")
     return done
 
+def vitals_signin(done):
+    """Vitals OS: the person's OWN sign-in, once (browser Allow; a device code if no browser). Never blocks setup."""
+    if not done: return
+    vt = done[0] / ".ea" / "ea_vitals.py"
+    if not vt.exists(): return
+    try:
+        st = (run([PY, vt, "status"], cwd=done[0], timeout=60).stdout or "").strip()
+        if st.startswith("VITALS_OK"):
+            say("Vitals: signed in ✅"); return
+        if not st.startswith("VITALS_SIGNIN_NEEDED"):
+            say(st.splitlines()[0] if st else "Vitals: skipped for now (saving works without it)."); return
+        say("VITALS_SIGNIN: Claude: tell the person \"Vitals ka page khulega: apna account chuno aur Allow dabao. "
+            "Agar code dikhe, link kholke code daalo.\" (once; saving works even if they skip it)")
+        rc = subprocess.run([str(PY), str(vt), "login"], cwd=done[0], timeout=700).returncode
+        if rc != 0:
+            rc = subprocess.run([str(PY), str(vt), "login", "--device"], cwd=done[0], timeout=700).returncode
+        st = (run([PY, vt, "status"], cwd=done[0], timeout=60).stdout or "").strip()
+        say("Vitals: signed in ✅" if st.startswith("VITALS_OK") else "Vitals: sign-in not finished; say \"Vitals sign in karo\" any time later.")
+    except Exception:
+        say("Vitals: sign-in skipped for now; say \"Vitals sign in karo\" any time later.")
+
 def enroll_live(gh):
     """Per-person key for live updates (the bus asks GitHub who this is; the GitHub token is used once, never stored)."""
     cfg = EA / ".ea-bus.json"
@@ -431,6 +452,8 @@ def main():
             d = run([PY, p / ".ea" / "ea_sync.py", "doctor", "--fix"], cwd=p, timeout=300).stdout.strip()
             if d: say(f"\n{p.name}: {d}")
         if done: say(install_autosync())
+        say(install_vitals(st["claude"]))
+        vitals_signin(done)
         say("")
         say("YOU'RE READY ✅" if done else "Set up ✅. No client project is shared with you yet (ask Ketan).")
         for p in done: say(f"  {p.name}: open Claude in this folder and say \"aaj kya kaam hai?\"")
@@ -506,6 +529,7 @@ def main():
         say("EA plugin switched on in settings; the setup check confirms it at the next Claude start.")
     say(install_vitals(st["claude"]))
     if done: say(install_autosync())
+    vitals_signin(done)
     for p in done:   # setup doctor: fixes what it can, tells the team the rest
         d = run([PY, p / ".ea" / "ea_sync.py", "doctor", "--fix"], cwd=p, timeout=300).stdout.strip()
         if d: say(f"\n{p.name}: {d}")

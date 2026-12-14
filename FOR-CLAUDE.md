@@ -74,3 +74,8 @@ Read the end of the output and say, in their language, in 3 to 6 short lines:
 - Never delete folders. The script renames an old folder to `<name>-old-<date>` if it is in the way.
 - Don't copy client files anywhere else; big videos stay where they are.
 - Problems: put the last 20 lines of `~/EA/setup-log.txt` in your answer so Ketan can see them.
+
+## Vitals OS sign-in (once, near the end)
+- **`VITALS_SIGNIN`** → tell the person exactly what it says (a Vitals page opens; pick their account, click **Allow**; if a code
+  shows instead, open the link and enter the code). It waits up to 10 minutes. Saving works even if they skip it.
+- On Windows, if the person types a Vitals command themselves in PowerShell, use `pulse.cmd` (not `pulse`): no policy change needed.
